@@ -1,6 +1,19 @@
+spring:
+  datasource:
+    url: ${AUTHORIZATION_DB_URL}
+    username: ${AUTHORIZATION_DB_USERNAME}
+    password: ${AUTHORIZATION_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+
 app:
   security:
     issuer: ${AUTHORIZATION_SERVER_ISSUER_URI}
     keys:
       private-path: ${JWT_PRIVATE_KEY_PATH}
       public-paths: ${JWT_PUBLIC_KEY_PATHS}
+
+  oauth2:
+    client:
+      redirect-uris: ${BANK_WEB_CLIENT_REDIRECT_URIS}

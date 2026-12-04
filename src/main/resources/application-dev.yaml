@@ -4,3 +4,7 @@ app:
     keys:
       private-path: ${JWT_PRIVATE_KEY_PATH:keys/private-next-pkcs8.pem}
       public-paths: ${JWT_PUBLIC_KEY_PATHS:keys/public.pem,keys/public-next.pem}
+
+  oauth2:
+    client:
+      redirect-uris: http://127.0.0.1:8080/login/oauth2/code/bank-web-client,https://oauth.pstmn.io/v1/callback

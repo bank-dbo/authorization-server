@@ -1,6 +1,7 @@
 
 package ru.arman.authorization_server.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,8 +20,9 @@ public class RegisteredClientConfig {
 
     @Bean
     public ApplicationRunner registeredClientInitializer(
-            RegisteredClientRepository registeredClientRepository) {
-
+            RegisteredClientRepository registeredClientRepository,
+            @Value("${app.oauth2.client.redirect-uris}") String redirectUris
+    ) {
         return args -> {
             String clientId = "bank-web-client";
 
@@ -28,23 +30,23 @@ public class RegisteredClientConfig {
                 return;
             }
 
-            RegisteredClient registeredClient = RegisteredClient
+            RegisteredClient.Builder clientBuilder = RegisteredClient
                     .withId(UUID.randomUUID().toString())
                     .clientId(clientId)
                     .clientName("Bank Web Application")
-                    .clientAuthenticationMethod(
-                            ClientAuthenticationMethod.NONE
-                    )
-                    .authorizationGrantType(
-                            AuthorizationGrantType.AUTHORIZATION_CODE
-                    )
-                    .authorizationGrantType(
-                            AuthorizationGrantType.REFRESH_TOKEN
-                    )
-                    .redirectUri(
-                            "http://127.0.0.1:8080/login/oauth2/code/bank-web-client"
-                    )
-                    .redirectUri("https://oauth.pstmn.io/v1/callback")
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+                    .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN);
+
+            for (String redirectUri : redirectUris.split(",")) {
+                String trimmedUri = redirectUri.trim();
+
+                if (!trimmedUri.isBlank()) {
+                    clientBuilder.redirectUri(trimmedUri);
+                }
+            }
+
+            RegisteredClient registeredClient = clientBuilder
                     .scope("openid")
                     .scope("profile")
                     .scope("profile.read")
