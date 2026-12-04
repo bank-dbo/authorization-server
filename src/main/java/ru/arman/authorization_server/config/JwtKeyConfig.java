@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -19,15 +20,16 @@ import java.util.Base64;
 @Configuration
 public class JwtKeyConfig {
 
-    @Bean
-    public JWKSource<SecurityContext> jwkSource() throws Exception {
-        String privatePem = Files.readString(
-                Path.of("keys/private-pkcs8.pem")
-        );
+    private static final int MIN_RSA_KEY_SIZE = 2048;
 
-        String publicPem = Files.readString(
-                Path.of("keys/public.pem")
-        );
+    @Bean
+    public JWKSource<SecurityContext> jwkSource(
+            @Value("${app.security.keys.private-path}") String privateKeyPath,
+            @Value("${app.security.keys.public-path}") String publicKeyPath
+    ) throws Exception {
+
+        String privatePem = Files.readString(Path.of(privateKeyPath));
+        String publicPem = Files.readString(Path.of(publicKeyPath));
 
         String privateKeyContent = privatePem
                 .replace("-----BEGIN PRIVATE KEY-----", "")
@@ -53,6 +55,8 @@ public class JwtKeyConfig {
                 )
         );
 
+        validateKeyPair(privateKey, publicKey);
+
         String keyId = new RSAKey.Builder(publicKey)
                 .build()
                 .computeThumbprint()
@@ -65,7 +69,28 @@ public class JwtKeyConfig {
 
         JWKSet jwkSet = new JWKSet(rsaKey);
 
-        return (selector, securityContext) ->
-                selector.select(jwkSet);
+        return (selector, securityContext) -> selector.select(jwkSet);
+    }
+
+    private void validateKeyPair(
+            RSAPrivateKey privateKey,
+            RSAPublicKey publicKey
+    ) {
+        int keySize = publicKey.getModulus().bitLength();
+
+        if (keySize < MIN_RSA_KEY_SIZE) {
+            throw new IllegalStateException(
+                    "RSA key size must be at least "
+                            + MIN_RSA_KEY_SIZE
+                            + " bits, but was "
+                            + keySize
+            );
+        }
+
+        if (!privateKey.getModulus().equals(publicKey.getModulus())) {
+            throw new IllegalStateException(
+                    "RSA private and public keys do not belong to the same key pair"
+            );
+        }
     }
 }
