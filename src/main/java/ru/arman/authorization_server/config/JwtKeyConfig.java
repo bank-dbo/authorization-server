@@ -1,6 +1,9 @@
 package ru.arman.authorization_server.config;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -15,7 +18,11 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Configuration
 public class JwtKeyConfig {
@@ -25,57 +32,124 @@ public class JwtKeyConfig {
     @Bean
     public JWKSource<SecurityContext> jwkSource(
             @Value("${app.security.keys.private-path}") String privateKeyPath,
-            @Value("${app.security.keys.public-path}") String publicKeyPath
+            @Value("${app.security.keys.public-paths}") String publicKeyPaths
     ) throws Exception {
 
-        String privatePem = Files.readString(Path.of(privateKeyPath));
-        String publicPem = Files.readString(Path.of(publicKeyPath));
+        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
 
-        String privateKeyContent = privatePem
+        RSAPrivateKey privateKey = loadPrivateKey(
+                keyFactory,
+                privateKeyPath
+        );
+
+        List<JWK> jwks = new ArrayList<>();
+        Set<String> keyIds = new HashSet<>();
+
+        boolean activePublicKeyFound = false;
+
+        for (String path : publicKeyPaths.split(",")) {
+            String trimmedPath = path.trim();
+
+            if (trimmedPath.isBlank()) {
+                continue;
+            }
+
+            RSAPublicKey publicKey = loadPublicKey(
+                    keyFactory,
+                    trimmedPath
+            );
+
+            validateKeySize(publicKey);
+
+            boolean active = privateKey.getModulus()
+                    .equals(publicKey.getModulus());
+
+            if (active) {
+                if (activePublicKeyFound) {
+                    throw new IllegalStateException(
+                            "Multiple public keys match the active private key"
+                    );
+                }
+
+                activePublicKeyFound = true;
+            }
+
+            RSAKey.Builder builder = new RSAKey.Builder(publicKey)
+                    .keyUse(KeyUse.SIGNATURE)
+                    .algorithm(JWSAlgorithm.RS256)
+                    .keyID(
+                            new RSAKey.Builder(publicKey)
+                                    .build()
+                                    .computeThumbprint()
+                                    .toString()
+                    );
+
+            if (active) {
+                builder.privateKey(privateKey);
+            }
+
+            RSAKey rsaKey = builder.build();
+
+            if (!keyIds.add(rsaKey.getKeyID())) {
+                throw new IllegalStateException(
+                        "Duplicate public key found: " + trimmedPath
+                );
+            }
+
+            jwks.add(rsaKey);
+        }
+
+        if (!activePublicKeyFound) {
+            throw new IllegalStateException(
+                    "Active public key was not found in public-key paths"
+            );
+        }
+
+        JWKSet jwkSet = new JWKSet(jwks);
+
+        return (selector, securityContext) ->
+                selector.select(jwkSet);
+    }
+
+    private RSAPrivateKey loadPrivateKey(
+            KeyFactory keyFactory,
+            String path
+    ) throws Exception {
+
+        String pem = Files.readString(Path.of(path));
+
+        String content = pem
                 .replace("-----BEGIN PRIVATE KEY-----", "")
                 .replace("-----END PRIVATE KEY-----", "")
                 .replaceAll("\\s", "");
 
-        String publicKeyContent = publicPem
+        return (RSAPrivateKey) keyFactory.generatePrivate(
+                new PKCS8EncodedKeySpec(
+                        Base64.getDecoder().decode(content)
+                )
+        );
+    }
+
+    private RSAPublicKey loadPublicKey(
+            KeyFactory keyFactory,
+            String path
+    ) throws Exception {
+
+        String pem = Files.readString(Path.of(path));
+
+        String content = pem
                 .replace("-----BEGIN PUBLIC KEY-----", "")
                 .replace("-----END PUBLIC KEY-----", "")
                 .replaceAll("\\s", "");
 
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
-
-        RSAPrivateKey privateKey = (RSAPrivateKey) keyFactory.generatePrivate(
-                new PKCS8EncodedKeySpec(
-                        Base64.getDecoder().decode(privateKeyContent)
-                )
-        );
-
-        RSAPublicKey publicKey = (RSAPublicKey) keyFactory.generatePublic(
+        return (RSAPublicKey) keyFactory.generatePublic(
                 new X509EncodedKeySpec(
-                        Base64.getDecoder().decode(publicKeyContent)
+                        Base64.getDecoder().decode(content)
                 )
         );
-
-        validateKeyPair(privateKey, publicKey);
-
-        String keyId = new RSAKey.Builder(publicKey)
-                .build()
-                .computeThumbprint()
-                .toString();
-
-        RSAKey rsaKey = new RSAKey.Builder(publicKey)
-                .privateKey(privateKey)
-                .keyID(keyId)
-                .build();
-
-        JWKSet jwkSet = new JWKSet(rsaKey);
-
-        return (selector, securityContext) -> selector.select(jwkSet);
     }
 
-    private void validateKeyPair(
-            RSAPrivateKey privateKey,
-            RSAPublicKey publicKey
-    ) {
+    private void validateKeySize(RSAPublicKey publicKey) {
         int keySize = publicKey.getModulus().bitLength();
 
         if (keySize < MIN_RSA_KEY_SIZE) {
@@ -84,12 +158,6 @@ public class JwtKeyConfig {
                             + MIN_RSA_KEY_SIZE
                             + " bits, but was "
                             + keySize
-            );
-        }
-
-        if (!privateKey.getModulus().equals(publicKey.getModulus())) {
-            throw new IllegalStateException(
-                    "RSA private and public keys do not belong to the same key pair"
             );
         }
     }

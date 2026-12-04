@@ -3,4 +3,4 @@ app:
     issuer: ${AUTHORIZATION_SERVER_ISSUER_URI:http://localhost:9000}
     keys:
       private-path: ${JWT_PRIVATE_KEY_PATH:keys/private-pkcs8.pem}
-      public-path: ${JWT_PUBLIC_KEY_PATH:keys/public.pem}
+      public-paths: ${JWT_PUBLIC_KEY_PATHS:keys/public.pem}

@@ -3,4 +3,4 @@ app:
     issuer: ${AUTHORIZATION_SERVER_ISSUER_URI}
     keys:
       private-path: ${JWT_PRIVATE_KEY_PATH}
-      public-path: ${JWT_PUBLIC_KEY_PATH}
+      public-paths: ${JWT_PUBLIC_KEY_PATHS}
