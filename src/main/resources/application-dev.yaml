@@ -1,0 +1,3 @@
+app:
+  security:
+    issuer: ${AUTHORIZATION_SERVER_ISSUER_URI:http://localhost:9000}

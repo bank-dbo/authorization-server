@@ -1,8 +1,13 @@
 server:
   port: 9000
+
 spring:
   application:
     name: authorization-server
+
+  profiles:
+    default: dev
+
   datasource:
     url: jdbc:postgresql://localhost:5432/authorization_db
     username: authorization_user
@@ -10,8 +15,6 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 5000
+
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
-
-  profiles:
-    active: dev
