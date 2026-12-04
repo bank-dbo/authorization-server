@@ -2,5 +2,5 @@ app:
   security:
     issuer: ${AUTHORIZATION_SERVER_ISSUER_URI:http://localhost:9000}
     keys:
-      private-path: ${JWT_PRIVATE_KEY_PATH:keys/private-pkcs8.pem}
+      private-path: ${JWT_PRIVATE_KEY_PATH:keys/private-next-pkcs8.pem}
       public-paths: ${JWT_PUBLIC_KEY_PATHS:keys/public.pem,keys/public-next.pem}
