@@ -1,4 +1,3 @@
-
 package ru.arman.authorization_server.config;
 
 import org.springframework.context.annotation.Bean;
@@ -50,8 +49,10 @@ public class AuthorizationServerConfig {
 
         http
                 .authenticationProvider(daoAuthenticationProvider)
-                .authorizeHttpRequests(authorize ->
-                        authorize.anyRequest().authenticated()
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/prometheus").permitAll()
+                        .anyRequest().authenticated()
                 )
                 .formLogin(Customizer.withDefaults());
 
