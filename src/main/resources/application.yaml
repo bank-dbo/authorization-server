@@ -2,6 +2,10 @@ server:
   port: 9000
 
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
   tracing:
     sampling:
       probability: 1.0
